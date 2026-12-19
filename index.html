@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nguyên Tử 3D & Phòng Thí Nghiệm Phản Ứng — 118 Nguyên Tố</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; font-family: 'Inter', sans-serif;
+      background-color: #030712; color: #f8fafc; touch-action: none;
+    }
+    #canvas-container {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1;
+      background: radial-gradient(circle at 50% 45%, #0f172a 0%, #060b19 48%, #02040a 100%);
+    }
+    .custom-scroll { touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 999px; }
+    .glass-panel {
+      background: rgba(9, 15, 29, 0.76);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.48);
+    }
+    .el-cell { transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease; }
+    .el-cell:active { transform: scale(0.92); }
+    .el-cell.active {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.8);
+      transform: scale(1.06); z-index: 10;
+    }
+    .highlight-chip.active {
+      box-shadow: 0 0 12px currentColor;
+      transform: scale(1.04);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- ========================================================= -->
+  <!-- TOP HUD: ELEMENT INFO (Atom Mode) OR REACTION HEADER      -->
+  <!-- ========================================================= -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 pointer-events-none">
+    <div class="max-w-6xl mx-auto flex items-start justify-between gap-2">
+      <!-- Atom Mode Badge -->
+      <div id="hud-atom-info" class="glass-panel rounded-2xl p-2 sm:p-3 pointer-events-auto flex items-center gap-2.5 sm:gap-3 max-w-[74%] sm:max-w-md">
+        <div id="hud-symbol-box" class="w-11 h-11 sm:w-14 sm:h-14 rounded-xl flex flex-col items-center justify-center shrink-0 border border-sky-400/50 bg-sky-500/15 shadow-inner">
+          <span id="hud-z-top" class="text-[9px] sm:text-[10px] leading-none font-bold text-sky-300">6</span>
+          <span id="hud-symbol" class="text-lg sm:text-2xl font-extrabold leading-tight text-white">C</span>
+          <span id="hud-mass-top" class="text-[8px] sm:text-[9px] leading-none text-slate-300">12</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 id="hud-name-vi" class="text-sm sm:text-lg font-bold text-white truncate">Carbon</h1>
+            <span id="hud-state-badge" class="text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-700/80 text-slate-200 border border-slate-600/50">Rắn</span>
+          </div>
+          <p id="hud-category" class="text-[10px] sm:text-xs font-medium text-sky-300 truncate">Phi kim</p>
+          <p id="hud-shells-line" class="text-[10px] sm:text-xs text-slate-300 truncate">Lớp e⁻: 2, 4</p>
+        </div>
+      </div>
+
+      <!-- Lab Mode Badge (hidden in Atom Mode) -->
+      <div id="hud-lab-info" class="hidden glass-panel rounded-2xl p-2.5 sm:p-3 pointer-events-auto flex items-center gap-2.5 max-w-[76%] sm:max-w-lg">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 bg-amber-500/20 border border-amber-400/50 text-amber-300">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M9 3h6v5l4.5 9A2 2 0 0 1 17.7 20H6.3a2 2 0 0 1-1.8-3L9 8V3z"></path>
+            <path d="M8 14h8"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-white truncate">Phòng Thí Nghiệm Phản Ứng 3D</h1>
+          <p class="text-[10px] sm:text-xs text-amber-200/90 truncate">Chọn 2–3 nguyên tố bất kỳ rồi nhấn Phản ứng</p>
+        </div>
+      </div>
+
+      <!-- Right Action: Open 118 Table -->
+      <button id="btn-open-table" type="button" class="pointer-events-auto glass-panel hover:bg-sky-500/20 active:scale-95 transition rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2 border border-sky-400/40 text-sky-100 shadow-lg shrink-0">
+        <svg class="w-5 h-5 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span class="text-xs sm:text-sm font-semibold">Bảng 118</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Touch Hint -->
+  <div id="touch-hint" class="fixed top-[82px] sm:top-[96px] left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-700">
+    <span class="text-[10px] sm:text-xs text-slate-300/85 bg-slate-900/65 border border-slate-700/50 px-2.5 py-1 rounded-full backdrop-blur-sm whitespace-nowrap">
+      Vuốt xoay 360° • Chụm 2 ngón phóng to/thu nhỏ
+    </span>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- REACTION RESULT CARD (Floating in Lab Mode after react)   -->
+  <!-- ========================================================= -->
+  <div id="reaction-result-card" class="hidden fixed top-[74px] sm:top-[86px] right-2.5 sm:right-4 left-2.5 sm:left-auto sm:w-80 z-20 glass-panel rounded-2xl p-3 border border-amber-400/40 pointer-events-auto max-h-[42vh] overflow-y-auto custom-scroll">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <span id="rx-type-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">Hóa hợp</span>
+        <h3 id="rx-product-name" class="text-sm sm:text-base font-extrabold text-white mt-1">Nước (H₂O)</h3>
+      </div>
+      <button id="btn-close-rx-card" type="button" class="text-slate-400 hover:text-white p-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="rx-equation" class="mt-2 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/70 font-mono text-xs sm:text-sm font-bold text-cyan-300 text-center">
+      2H₂ + O₂ → 2H₂O
+    </div>
+    <p id="rx-observation" class="mt-2 text-[11px] sm:text-xs text-slate-200 leading-relaxed"></p>
+    <p id="rx-explanation" class="mt-1 text-[10px] sm:text-[11px] text-slate-400 leading-relaxed"></p>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- BOTTOM HUD: ATOM CONTROLS / LAB CONTROLS + MODE SWITCHER  -->
+  <!-- ========================================================= -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none">
+    <div class="max-w-3xl mx-auto flex flex-col gap-1.5 sm:gap-2 pointer-events-auto">
+
+      <!-- === ATOM MODE PANEL === -->
+      <div id="panel-atom" class="flex flex-col gap-1.5">
+        <!-- Interactive Particle Counters (Click to highlight p+/n0/e-) -->
+        <div class="glass-panel rounded-2xl px-2 py-1.5 flex items-center justify-between gap-1.5 text-center">
+          <button type="button" data-focus="p" class="highlight-chip flex-1 rounded-xl py-1 px-1.5 bg-rose-500/15 border border-rose-500/35 text-rose-200 transition active:scale-95">
+            <div class="flex items-center justify-center gap-1 text-[10px] font-semibold">
+              <span class="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>Proton (p⁺)
+            </div>
+            <div id="stat-p" class="text-sm sm:text-base font-extrabold text-white">6</div>
+          </button>
+          <button type="button" data-focus="n" class="highlight-chip flex-1 rounded-xl py-1 px-1.5 bg-slate-500/15 border border-slate-400/35 text-slate-200 transition active:scale-95">
+            <div class="flex items-center justify-center gap-1 text-[10px] font-semibold">
+              <span class="w-2 h-2 rounded-full bg-slate-300 shadow-[0_0_6px_#cbd5e1]"></span>Neutron (n⁰)
+            </div>
+            <div id="stat-n" class="text-sm sm:text-base font-extrabold text-white">6</div>
+          </button>
+          <button type="button" data-focus="e" class="highlight-chip flex-1 rounded-xl py-1 px-1.5 bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 transition active:scale-95">
+            <div class="flex items-center justify-center gap-1 text-[10px] font-semibold">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>Electron (e⁻)
+            </div>
+            <div id="stat-e" class="text-sm sm:text-base font-extrabold text-white">6</div>
+          </button>
+        </div>
+
+        <!-- Explode / Dissect Slider + Play/Speed/Orbits -->
+        <div class="glass-panel rounded-2xl p-2 flex flex-col gap-2">
+          <!-- Explode row -->
+          <div class="flex items-center gap-2 px-1">
+            <button id="btn-toggle-explode" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/45 text-fuchsia-200 shrink-0 active:scale-95 transition">
+              Tách cấu trúc
+            </button>
+            <input id="explode-slider" type="range" min="0" max="100" step="1" value="0" class="w-full accent-fuchsia-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            <span id="explode-val" class="text-[11px] font-bold text-fuchsia-300 w-9 text-right shrink-0">0%</span>
+          </div>
+
+          <!-- Controls row -->
+          <div class="flex items-center justify-between gap-1.5">
+            <button id="btn-play-pause" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-xs font-semibold text-sky-100 flex items-center gap-1 active:scale-95 transition shrink-0">
+              <span id="txt-play-pause">Dừng</span>
+            </button>
+            <div class="flex items-center gap-1.5 flex-1 max-w-[140px]">
+              <span class="text-[10px] text-slate-300 shrink-0">Tốc độ</span>
+              <input id="speed-slider" type="range" min="0" max="3" step="0.1" value="1" class="w-full accent-cyan-400 h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+            <button id="btn-auto-scan" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-[11px] font-semibold text-amber-200 active:scale-95 transition shrink-0">
+              Soi hạt
+            </button>
+            <button id="btn-orbits" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-600/50 text-[11px] font-semibold text-slate-200 active:scale-95 transition shrink-0">
+              Quỹ đạo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === LAB MODE PANEL === -->
+      <div id="panel-lab" class="hidden glass-panel rounded-2xl p-2.5 flex flex-col gap-2">
+        <!-- Reactant Slots -->
+        <div class="flex items-center justify-center gap-2">
+          <button type="button" data-slot="0" class="rx-slot flex-1 max-w-[100px] h-12 rounded-xl border border-dashed border-sky-400/60 bg-slate-900/70 flex flex-col items-center justify-center active:scale-95 transition">
+            <span class="text-sm font-extrabold text-sky-300" id="slot-0-sym">+</span>
+            <span class="text-[9px] text-slate-400" id="slot-0-name">Chọn chất 1</span>
+          </button>
+          <span class="text-lg font-extrabold text-slate-400">+</span>
+          <button type="button" data-slot="1" class="rx-slot flex-1 max-w-[100px] h-12 rounded-xl border border-dashed border-sky-400/60 bg-slate-900/70 flex flex-col items-center justify-center active:scale-95 transition">
+            <span class="text-sm font-extrabold text-sky-300" id="slot-1-sym">+</span>
+            <span class="text-[9px] text-slate-400" id="slot-1-name">Chọn chất 2</span>
+          </button>
+          <span class="text-lg font-extrabold text-slate-400">+</span>
+          <button type="button" data-slot="2" class="rx-slot flex-1 max-w-[100px] h-12 rounded-xl border border-dashed border-slate-600 bg-slate-900/50 flex flex-col items-center justify-center active:scale-95 transition">
+            <span class="text-sm font-extrabold text-slate-400" id="slot-2-sym">+</span>
+            <span class="text-[9px] text-slate-500" id="slot-2-name">Tùy chọn</span>
+          </button>
+        </div>
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+          <button id="btn-react" type="button" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-cyan-500/25 active:scale-95 transition">
+            ⚡ Phản ứng / Kết hợp
+          </button>
+          <button id="btn-clear-lab" type="button" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600/60 text-slate-200 font-semibold text-xs active:scale-95 transition">
+            Xóa
+          </button>
+        </div>
+      </div>
+
+      <!-- === BOTTOM MODE SWITCHER === -->
+      <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+        <button id="tab-atom" type="button" class="flex-1 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-100 text-xs sm:text-sm font-bold transition active:scale-95">
+          ⚛️ Nguyên tử 3D
+        </button>
+        <button id="tab-lab" type="button" class="flex-1 py-1.5 rounded-xl bg-transparent border border-transparent text-slate-300 hover:text-white text-xs sm:text-sm font-bold transition active:scale-95">
+          🧪 Phòng Phản Ứng
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- PERIODIC TABLE MODAL (118 Elements)                       -->
+  <!-- ========================================================= -->
+  <div id="pt-modal" class="fixed inset-0 z-40 hidden flex-col bg-slate-950/90 backdrop-blur-xl">
+    <div class="p-3 sm:p-4 border-b border-slate-800 flex flex-col gap-2 shrink-0">
+      <div class="flex items-center justify-between gap-2 max-w-7xl w-full mx-auto">
+        <div>
+          <h2 class="text-base sm:text-xl font-bold text-white">Bảng Tuần Hoàn 118 Nguyên Tố</h2>
+          <p id="pt-modal-subtitle" class="text-[11px] sm:text-xs text-slate-400">Chạm vào nguyên tố để xem mô hình 3D</p>
+        </div>
+        <button id="btn-close-table" type="button" class="p-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 text-slate-200 active:scale-95 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="max-w-7xl w-full mx-auto flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path>
+          </svg>
+          <input id="pt-search" type="text" placeholder="Tìm tên, ký hiệu (Fe, Au, Na), hoặc số Z (26)..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700/80 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 text-[10px] font-medium custom-scroll shrink-0">
+          <span class="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 whitespace-nowrap">Kiềm</span>
+          <span class="px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-200 whitespace-nowrap">Kiềm thổ</span>
+          <span class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-200 whitespace-nowrap">Chuyển tiếp</span>
+          <span class="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 whitespace-nowrap">Phi kim</span>
+          <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-200 whitespace-nowrap">Halogen</span>
+          <span class="px-2 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 whitespace-nowrap">Khí hiếm</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex-1 overflow-auto custom-scroll p-3 sm:p-5">
+      <div class="min-w-[1020px] max-w-7xl mx-auto">
+        <div id="pt-grid" class="grid gap-1.5" style="grid-template-columns: repeat(18, minmax(52px, 1fr));"></div>
+        <div id="pt-search-results" class="hidden grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 118 CHEMICAL ELEMENTS DATASET & CATEGORIES
+    // =========================================================================
+    const CATEGORIES = {
+      alkali:     { label: 'Kim loại kiềm',            bg: 'rgba(244, 63, 94, 0.22)',  border: 'rgba(251, 113, 133, 0.55)', text: '#fecdd3', hex: 0xf43f5e, isMetal: true },
+      alkaline:   { label: 'Kim loại kiềm thổ',        bg: 'rgba(249, 115, 22, 0.22)', border: 'rgba(251, 146, 60, 0.55)',  text: '#fed7aa', hex: 0xf97316, isMetal: true },
+      transition: { label: 'Kim loại chuyển tiếp',     bg: 'rgba(56, 189, 248, 0.20)', border: 'rgba(56, 189, 248, 0.50)',  text: '#bae6fd', hex: 0x38bdf8, isMetal: true },
+      post:       { label: 'Kim loại sau chuyển tiếp', bg: 'rgba(45, 212, 191, 0.20)', border: 'rgba(45, 212, 191, 0.50)',  text: '#99f6e4', hex: 0x2dd4bf, isMetal: true },
+      metalloid:  { label: 'Á kim',                    bg: 'rgba(132, 204, 22, 0.20)', border: 'rgba(163, 230, 53, 0.50)',  text: '#d9f99d', hex: 0x84cc16, isMetal: false },
+      nonmetal:   { label: 'Phi kim',                  bg: 'rgba(16, 185, 129, 0.24)', border: 'rgba(52, 211, 153, 0.55)',  text: '#a7f3d0', hex: 0x10b981, isMetal: false },
+      halogen:    { label: 'Halogen',                  bg: 'rgba(245, 158, 11, 0.22)', border: 'rgba(251, 191, 36, 0.55)',  text: '#fde68a', hex: 0xf59e0b, isMetal: false },
+      noble:      { label: 'Khí hiếm',                 bg: 'rgba(168, 85, 247, 0.24)', border: 'rgba(192, 132, 252, 0.55)', text: '#e9d5ff', hex: 0xa855f7, isMetal: false },
+      lanthanide: { label: 'Họ Lanthan (Đất hiếm)',    bg: 'rgba(236, 72, 153, 0.22)', border: 'rgba(244, 114, 182, 0.55)', text: '#fbcfe8', hex: 0xec4899, isMetal: true },
+      actinide:   { label: 'Họ Actin',                 bg: 'rgba(217, 70, 239, 0.22)', border: 'rgba(232, 121, 249, 0.55)', text: '#f5d0fe', hex: 0xd946ef, isMetal: true }
+    };
+
+    const RAW_ELEMENTS = [
+      [1,'H','Hydro',1,'nonmetal','Khí',1,'IA',1,1],[2,'He','Heli',4,'noble','Khí',1,'VIIIA',1,18],
+      [3,'Li','Liti',7,'alkali','Rắn',2,'IA',2,1],[4,'Be','Beri',9,'alkaline','Rắn',2,'IIA',2,2],
+      [5,'B','Bo',11,'metalloid','Rắn',2,'IIIA',2,13],[6,'C','Carbon',12,'nonmetal','Rắn',2,'IVA',2,14],
+      [7,'N','Nitơ',14,'nonmetal','Khí',2,'VA',2,15],[8,'O','Oxy',16,'nonmetal','Khí',2,'VIA',2,16],
+      [9,'F','Flo',19,'halogen','Khí',2,'VIIA',2,17],[10,'Ne','Neon',20,'noble','Khí',2,'VIIIA',2,18],
+      [11,'Na','Natri',23,'alkali','Rắn',3,'IA',3,1],[12,'Mg','Magie',24,'alkaline','Rắn',3,'IIA',3,2],
+      [13,'Al','Nhôm',27,'post','Rắn',3,'IIIA',3,13],[14,'Si','Silic',28,'metalloid','Rắn',3,'IVA',3,14],
+      [15,'P','Photpho',31,'nonmetal','Rắn',3,'VA',3,15],[16,'S','Lưu huỳnh',32,'nonmetal','Rắn',3,'VIA',3,16],
+      [17,'Cl','Clo',35,'halogen','Khí',3,'VIIA',3,17],[18,'Ar','Argon',40,'noble','Khí',3,'VIIIA',3,18],
+      [19,'K','Kali',39,'alkali','Rắn',4,'IA',4,1],[20,'Ca','Canxi',40,'alkaline','Rắn',4,'IIA',4,2],
+      [21,'Sc','Scandi',45,'transition','Rắn',4,'IIIB',4,3],[22,'Ti','Titan',48,'transition','Rắn',4,'IVB',4,4],
+      [23,'V','Vanadi',51,'transition','Rắn',4,'VB',4,5],[24,'Cr','Crom',52,'transition','Rắn',4,'VIB',4,6],
+      [25,'Mn','Mangan',55,'transition','Rắn',4,'VIIB',4,7],[26,'Fe','Sắt',56,'transition','Rắn',4,'VIIIB',4,8],
+      [27,'Co','Coban',59,'transition','Rắn',4,'VIIIB',4,9],[28,'Ni','Niken',59,'transition','Rắn',4,'VIIIB',4,10],
+      [29,'Cu','Đồng',64,'transition','Rắn',4,'IB',4,11],[30,'Zn','Kẽm',65,'transition','Rắn',4,'IIB',4,12],
+      [31,'Ga','Gali',70,'post','Rắn',4,'IIIA',4,13],[32,'Ge','Gemani',73,'metalloid','Rắn',4,'IVA',4,14],
+      [33,'As','Asen',75,'metalloid','Rắn',4,'VA',4,15],[34,'Se','Selen',79,'nonmetal','Rắn',4,'VIA',4,16],
+      [35,'Br','Brom',80,'halogen','Lỏng',4,'VIIA',4,17],[36,'Kr','Krypton',84,'noble','Khí',4,'VIIIA',4,18],
+      [37,'Rb','Rubidi',85,'alkali','Rắn',5,'IA',5,1],[38,'Sr','Stronti',88,'alkaline','Rắn',5,'IIA',5,2],
+      [39,'Y','Ytri',89,'transition','Rắn',5,'IIIB',5,3],[40,'Zr','Zirconi',91,'transition','Rắn',5,'IVB',5,4],
+      [41,'Nb','Niobi',93,'transition','Rắn',5,'VB',5,5],[42,'Mo','Molipden',96,'transition','Rắn',5,'VIB',5,6],
+      [43,'Tc','Tecneti',98,'transition','Rắn',5,'VIIB',5,7],[44,'Ru','Ruteni',101,'transition','Rắn',5,'VIIIB',5,8],
+      [45,'Rh','Rodi',103,'transition','Rắn',5,'VIIIB',5,9],[46,'Pd','Paladi',106,'transition','Rắn',5,'VIIIB',5,10],
+      [47,'Ag','Bạc',108,'transition','Rắn',5,'IB',5,11],[48,'Cd','Cadmi',112,'transition','Rắn',5,'IIB',5,12],
+      [49,'In','Indi',115,'post','Rắn',5,'IIIA',5,13],[50,'Sn','Thiếc',119,'post','Rắn',5,'IVA',5,14],
+      [51,'Sb','Antimon',122,'metalloid','Rắn',5,'VA',5,15],[52,'Te','Telu',128,'metalloid','Rắn',5,'VIA',5,16],
+      [53,'I','Iot',127,'halogen','Rắn',5,'VIIA',5,17],[54,'Xe','Xenon',131,'noble','Khí',5,'VIIIA',5,18],
+      [55,'Cs','Xesi',133,'alkali','Rắn',6,'IA',6,1],[56,'Ba','Bari',137,'alkaline','Rắn',6,'IIA',6,2],
+      [57,'La','Lanthan',139,'lanthanide','Rắn',6,'IIIB',9,3],[58,'Ce','Xeri',140,'lanthanide','Rắn',6,'Lanthan',9,4],
+      [59,'Pr','Praseodymi',141,'lanthanide','Rắn',6,'Lanthan',9,5],[60,'Nd','Neodymi',144,'lanthanide','Rắn',6,'Lanthan',9,6],
+      [61,'Pm','Prometi',145,'lanthanide','Rắn',6,'Lanthan',9,7],[62,'Sm','Samari',150,'lanthanide','Rắn',6,'Lanthan',9,8],
+      [63,'Eu','Europi',152,'lanthanide','Rắn',6,'Lanthan',9,9],[64,'Gd','Gadolini',157,'lanthanide','Rắn',6,'Lanthan',9,10],
+      [65,'Tb','Terbi',159,'lanthanide','Rắn',6,'Lanthan',9,11],[66,'Dy','Dysprosi',163,'lanthanide','Rắn',6,'Lanthan',9,12],
+      [67,'Ho','Holmi',165,'lanthanide','Rắn',6,'Lanthan',9,13],[68,'Er','Erbi',167,'lanthanide','Rắn',6,'Lanthan',9,14],
+      [69,'Tm','Tuli',169,'lanthanide','Rắn',6,'Lanthan',9,15],[70,'Yb','Yterbi',173,'lanthanide','Rắn',6,'Lanthan',9,16],
+      [71,'Lu','Luteti',175,'lanthanide','Rắn',6,'Lanthan',9,17],
+      [72,'Hf','Hafni',178,'transition','Rắn',6,'IVB',6,4],[73,'Ta','Tantan',181,'transition','Rắn',6,'VB',6,5],
+      [74,'W','Vonfram',184,'transition','Rắn',6,'VIB',6,6],[75,'Re','Reni',186,'transition','Rắn',6,'VIIB',6,7],
+      [76,'Os','Osmi',190,'transition','Rắn',6,'VIIIB',6,8],[77,'Ir','Iridi',192,'transition','Rắn',6,'VIIIB',6,9],
+      [78,'Pt','Platin',195,'transition','Rắn',6,'VIIIB',6,10],[79,'Au','Vàng',197,'transition','Rắn',6,'IB',6,11],
+      [80,'Hg','Thủy ngân',201,'transition','Lỏng',6,'IIB',6,12],[81,'Tl','Tali',204,'post','Rắn',6,'IIIA',6,13],
+      [82,'Pb','Chì',207,'post','Rắn',6,'IVA',6,14],[83,'Bi','Bismut',209,'post','Rắn',6,'VA',6,15],
+      [84,'Po','Poloni',209,'post','Rắn',6,'VIA',6,16],[85,'At','Astatin',210,'halogen','Rắn',6,'VIIA',6,17],
+      [86,'Rn','Radon',222,'noble','Khí',6,'VIIIA',6,18],[87,'Fr','Franxi',223,'alkali','Rắn',7,'IA',7,1],
+      [88,'Ra','Radi',226,'alkaline','Rắn',7,'IIA',7,2],
+      [89,'Ac','Actini',227,'actinide','Rắn',7,'IIIB',10,3],[90,'Th','Thori',232,'actinide','Rắn',7,'Actin',10,4],
+      [91,'Pa','Protactini',231,'actinide','Rắn',7,'Actin',10,5],[92,'U','Urani',238,'actinide','Rắn',7,'Actin',10,6],
+      [93,'Np','Neptuni',237,'actinide','Rắn',7,'Actin',10,7],[94,'Pu','Plutoni',244,'actinide','Rắn',7,'Actin',10,8],
+      [95,'Am','Amerixi',243,'actinide','Rắn',7,'Actin',10,9],[96,'Cm','Curi',247,'actinide','Rắn',7,'Actin',10,10],
+      [97,'Bk','Berkeli',247,'actinide','Rắn',7,'Actin',10,11],[98,'Cf','Californi',251,'actinide','Rắn',7,'Actin',10,12],
+      [99,'Es','Einsteini',252,'actinide','Rắn',7,'Actin',10,13],[100,'Fm','Fermi',257,'actinide','Rắn',7,'Actin',10,14],
+      [101,'Md','Mendelevi',258,'actinide','Rắn',7,'Actin',10,15],[102,'No','Nobeli',259,'actinide','Rắn',7,'Actin',10,16],
+      [103,'Lr','Laurenxi',266,'actinide','Rắn',7,'Actin',10,17],
+      [104,'Rf','Rutherfordi',267,'transition','Rắn',7,'IVB',7,4],[105,'Db','Dubni',268,'transition','Rắn',7,'VB',7,5],
+      [106,'Sg','Seaborgi',269,'transition','Rắn',7,'VIB',7,6],[107,'Bh','Bohri',270,'transition','Rắn',7,'VIIB',7,7],
+      [108,'Hs','Hassi',277,'transition','Rắn',7,'VIIIB',7,8],[109,'Mt','Meitneri',278,'transition','Rắn',7,'VIIIB',7,9],
+      [110,'Ds','Darmstadti',281,'transition','Rắn',7,'VIIIB',7,10],[111,'Rg','Roentgeni',282,'transition','Rắn',7,'IB',7,11],
+      [112,'Cn','Copernixi',285,'transition','Rắn',7,'IIB',7,12],[113,'Nh','Nihoni',286,'post','Rắn',7,'IIIA',7,13],
+      [114,'Fl','Flerovi',289,'post','Rắn',7,'IVA',7,14],[115,'Mc','Moscovi',290,'post','Rắn',7,'VA',7,15],
+      [116,'Lv','Livermori',293,'post','Rắn',7,'VIA',7,16],[117,'Ts','Tennessin',294,'halogen','Rắn',7,'VIIA',7,17],
+      [118,'Og','Oganesson',294,'noble','Khí',7,'VIIIA',7,18]
+    ];
+
+    const ELEMENTS = RAW_ELEMENTS.map(e => ({
+      z: e[0], symbol: e[1], name: e[2], mass: e[3], cat: e[4], state: e[5],
+      period: e[6], group: e[7], row: e[8], col: e[9],
+      neutrons: Math.max(0, e[3] - e[0])
+    }));
+
+    function getElectronShells(z) {
+      const subshells = [
+        [1,2],[2,2],[2,6],[3,2],[3,6],[4,2],[3,10],[4,6],[5,2],[4,10],
+        [5,6],[6,2],[4,14],[5,10],[6,6],[7,2],[5,14],[6,10],[7,6]
+      ];
+      const shells = [0,0,0,0,0,0,0];
+      let rem = z;
+      for (const [n, cap] of subshells) {
+        if (rem <= 0) break;
+        const take = Math.min(rem, cap);
+        shells[n - 1] += take; rem -= take;
+      }
+      while (shells.length > 1 && shells[shells.length - 1] === 0) shells.pop();
+      return shells;
+    }
+
+    // =========================================================================
+    // 2. REACTION DATABASE (30+ reactions + smart rule fallback)
+    // =========================================================================
+    const REACTIONS_DB = [
+      { keys:['H','O'],   eq:'2H₂ + O₂ → 2H₂O',       name:'Nước (H₂O)',          type:'Hóa hợp • Tỏa nhiệt', color:0x38bdf8, obs:'Ngọn lửa xanh nhạt, tỏa nhiều nhiệt và ngưng tụ hơi nước.', exp:'2 nguyên tử H dùng chung electron với 1 nguyên tử O tạo phân tử góc bền vững.' },
+      { keys:['Cl','Na'], eq:'2Na + Cl₂ → 2NaCl',     name:'Muối ăn (NaCl)',      type:'Oxi hóa - khử • Tỏa nhiệt', color:0xfbbf24, obs:'Bùng sáng tia lửa vàng rực, tạo tinh thể muối trắng.', exp:'Na nhường 1e⁻ thành Na⁺, Cl nhận 1e⁻ thành Cl⁻ hút nhau bằng liên kết ion.' },
+      { keys:['C','O'],   eq:'C + O₂ → CO₂',          name:'Khí cacbonic (CO₂)',  type:'Hóa hợp • Tỏa nhiệt', color:0xf97316, obs:'Cháy đỏ rực, tỏa nhiệt mạnh sinh khí không màu.', exp:'Carbon tạo 2 liên kết đôi cộng hóa trị với 2 nguyên tử Oxy.' },
+      { keys:['Cl','H'],  eq:'H₂ + Cl₂ → 2HCl',       name:'Axit clohiđric (HCl)',type:'Hóa hợp', color:0xa3e635, obs:'Nổ nhẹ dưới ánh sáng, tạo khí mùi xốc.', exp:'Liên kết cộng hóa trị phân cực giữa H và Cl.' },
+      { keys:['H','N'],   eq:'N₂ + 3H₂ ⇌ 2NH₃',       name:'Amoniac (NH₃)',       type:'Hóa hợp • Thuận nghịch', color:0x818cf8, obs:'Khí không màu, mùi khai đặc trưng.', exp:'1 nguyên tử N liên kết với 3 nguyên tử H theo hình chóp tam giác.' },
+      { keys:['Fe','O'],  eq:'4Fe + 3O₂ → 2Fe₂O₃',    name:'Gỉ sắt (Fe₂O₃)',      type:'Oxi hóa - khử', color:0xea580c, obs:'Tạo lớp oxit màu nâu đỏ đặc trưng.', exp:'Sắt bị oxy hóa chậm trong không khí ẩm.' },
+      { keys:['Mg','O'],  eq:'2Mg + O₂ → 2MgO',       name:'Magie oxit (MgO)',    type:'Hóa hợp • Tỏa nhiệt', color:0xffffff, obs:'Phát ra ánh sáng trắng chói lòa, tạo tro trắng.', exp:'Phản ứng tỏa rất nhiều năng lượng ánh sáng.' },
+      { keys:['Ca','O'],  eq:'2Ca + O₂ → 2CaO',       name:'Vôi sống (CaO)',      type:'Hóa hợp • Tỏa nhiệt', color:0xf8fafc, obs:'Cháy sáng đỏ cam, tạo chất rắn trắng tỏa nhiệt.', exp:'Tạo hợp chất ion giữa Ca²⁺ và O²⁻.' },
+      { keys:['Cu','O'],  eq:'2Cu + O₂ → 2CuO',       name:'Đồng(II) oxit (CuO)', type:'Hóa hợp', color:0x334155, obs:'Bề mặt đồng chuyển từ đỏ sang đen.', exp:'Đồng phản ứng với oxy ở nhiệt độ cao.' },
+      { keys:['O','S'],   eq:'S + O₂ → SO₂',          name:'Lưu huỳnh đioxit (SO₂)', type:'Hóa hợp • Tỏa nhiệt', color:0xeab308, obs:'Cháy với ngọn lửa xanh tím, mùi hắc.', exp:'Khí SO₂ gây mùi khó chịu và là tác nhân mưa axit.' },
+      { keys:['Na','O'],  eq:'4Na + O₂ → 2Na₂O',      name:'Natri oxit (Na₂O)',   type:'Hóa hợp', color:0xfb7185, obs:'Natri bốc cháy vàng nhạt trong oxy.', exp:'Oxit bazơ mạnh tan tốt trong nước tạo NaOH.' },
+      { keys:['Cl','K'],  eq:'2K + Cl₂ → 2KCl',       name:'Kali clorua (KCl)',   type:'Oxi hóa - khử', color:0xf472b6, obs:'Bùng sáng tím hồng, tạo tinh thể trắng.', exp:'K nhường 1e⁻ cho Cl rất mãnh liệt.' },
+      { keys:['K','O'],   eq:'4K + O₂ → 2K₂O',        name:'Kali oxit (K₂O)',     type:'Hóa hợp', color:0xc084fc, obs:'Phản ứng mạnh với tia lửa tím.', exp:'Hợp chất ion giữa kim loại kiềm và oxy.' },
+      { keys:['Ca','Cl'], eq:'Ca + Cl₂ → CaCl₂',      name:'Canxi clorua (CaCl₂)',type:'Oxi hóa - khử', color:0x60a5fa, obs:'Tạo muối rắn trắng hút ẩm mạnh.', exp:'1 Ca nhường 2e⁻ cho 2 nguyên tử Cl.' },
+      { keys:['Fe','S'],  eq:'Fe + S → FeS',          name:'Sắt(II) sunfua (FeS)',type:'Hóa hợp • Tỏa nhiệt', color:0x94a3b8, obs:'Hỗn hợp nóng đỏ rực, tạo khối đen xám.', exp:'Tỏa nhiệt mạnh khi đun nóng nhẹ.' },
+      { keys:['Al','O'],  eq:'4Al + 3O₂ → 2Al₂O₃',    name:'Nhôm oxit (Al₂O₃)',   type:'Hóa hợp', color:0xe2e8f0, obs:'Tạo lớp màng bảo vệ trắng bền vững.', exp:'Màng Al₂O₃ giúp nhôm chống ăn mòn.' },
+      { keys:['Al','Cl'], eq:'2Al + 3Cl₂ → 2AlCl₃',   name:'Nhôm clorua (AlCl₃)', type:'Oxi hóa - khử', color:0xfde047, obs:'Bốc khói trắng dày đặc.', exp:'Chất xúc tác quan trọng trong hóa hữu cơ.' },
+      { keys:['F','H'],   eq:'H₂ + F₂ → 2HF',         name:'Hiđro florua (HF)',   type:'Hóa hợp • Cực mạnh', color:0x4ade80, obs:'Nổ rất mạnh ngay cả trong bóng tối.', exp:'Flo có độ âm điện lớn nhất bảng tuần hoàn.' },
+      { keys:['C','H'],   eq:'C + 2H₂ → CH₄',         name:'Khí mêtan (CH₄)',     type:'Hóa hợp', color:0x34d399, obs:'Khí không màu, dễ cháy.', exp:'Cấu trúc tứ diện đều với 4 liên kết C–H.' },
+      { keys:['O','Si'],  eq:'Si + O₂ → SiO₂',        name:'Silic đioxit (SiO₂)', type:'Hóa hợp', color:0xcbd5e1, obs:'Tạo tinh thể cát/thạch anh trong suốt.', exp:'Thành phần chính của cát và thủy tinh.' },
+      { keys:['H','S'],   eq:'H₂ + S → H₂S',          name:'Hiđro sunfua (H₂S)',  type:'Hóa hợp', color:0xd9f99d, obs:'Khí không màu có mùi trứng thối.', exp:'Hợp chất cộng hóa trị giữa H và S.' },
+      { keys:['O','P'],   eq:'4P + 5O₂ → 2P₂O₅',      name:'Điphotpho pentaoxit', type:'Hóa hợp • Tỏa nhiệt', color:0xfef08a, obs:'Cháy sáng trắng tạo khói đặc.', exp:'Hút ẩm cực mạnh tạo axit photphoric.' },
+      { keys:['C','Cl'],  eq:'C + 2Cl₂ → CCl₄',       name:'Cacbon tetraclorua',  type:'Hóa hợp', color:0x2dd4bf, obs:'Chất lỏng nặng không màu.', exp:'4 nguyên tử Cl bao quanh C theo hình tứ diện.' },
+      { keys:['F','Li'],  eq:'2Li + F₂ → 2LiF',       name:'Liti florua (LiF)',   type:'Oxi hóa - khử', color:0xfda4af, obs:'Phản ứng mãnh liệt tạo tinh thể ion.', exp:'Liên kết ion cực bền vững.' },
+      { keys:['Ag','Cl'], eq:'2Ag + Cl₂ → 2AgCl',     name:'Bạc clorua (AgCl)',   type:'Oxi hóa - khử', color:0xf1f5f9, obs:'Tạo kết tủa trắng nhạy sáng.', exp:'Dùng trong phim ảnh truyền thống.' },
+      { keys:['H','H'],   eq:'H + H → H₂',            name:'Khí Hiđro (H₂)',      type:'Cộng hóa trị', color:0x7dd3fc, obs:'Tạo phân tử khí nhẹ nhất vũ trụ.', exp:'2 nguyên tử H dùng chung 1 cặp electron.' },
+      { keys:['O','O'],   eq:'O + O → O₂',            name:'Khí Oxy (O₂)',        type:'Cộng hóa trị', color:0x38bdf8, obs:'Tạo khí duy trì sự sống.', exp:'Liên kết đôi bền vững giữa 2 nguyên tử O.' },
+      { keys:['N','N'],   eq:'N + N → N₂',            name:'Khí Nitơ (N₂)',       type:'Cộng hóa trị', color:0x818cf8, obs:'Khí trơ tương đối chiếm 78% khí quyển.', exp:'Liên kết ba cực bền giữa 2 nguyên tử N.' },
+      { keys:['Cl','Cl'], eq:'Cl + Cl → Cl₂',         name:'Khí Clo (Cl₂)',       type:'Cộng hóa trị', color:0xa3e635, obs:'Khí màu vàng lục, mùi hắc.', exp:'Liên kết đơn cộng hóa trị không phân cực.' }
+    ];
+
+    function evaluateReaction(selectedEls) {
+      if (selectedEls.length < 2) return null;
+      const noble = selectedEls.find(e => e.cat === 'noble');
+      if (noble) {
+        return {
+          success: false, bounce: true, color: 0xa855f7,
+          eq: `${selectedEls.map(e => e.symbol).join(' + ')} ⇏ Không phản ứng`,
+          name: 'Không xảy ra phản ứng',
+          type: 'Khí hiếm trơ về hóa học',
+          obs: `Các nguyên tử bật văng ra khi va chạm!`,
+          exp: `${noble.name} (${noble.symbol}) là khí hiếm có lớp vỏ electron ngoài cùng đã bão hòa bền vững nên không dễ nhường hay nhận electron.`
+        };
+      }
+      const key = selectedEls.map(e => e.symbol).sort().join('|');
+      const exact = REACTIONS_DB.find(r => r.keys.slice().sort().join('|') === key);
+      if (exact) return { success: true, bounce: false, ...exact };
+
+      // Smart chemistry inference
+      const metals = selectedEls.filter(e => CATEGORIES[e.cat].isMetal);
+      const nonmetals = selectedEls.filter(e => !CATEGORIES[e.cat].isMetal);
+      const syms = selectedEls.map(e => e.symbol);
+      if (metals.length > 0 && nonmetals.length > 0) {
+        return {
+          success: true, bounce: false, color: 0x38bdf8,
+          eq: `${syms.join(' + ')} → Hợp chất Ion (${syms.join('')})`,
+          name: `Hợp chất ion ${metals[0].name} - ${nonmetals[0].name}`,
+          type: 'Liên kết Ion (Dự đoán)',
+          obs: 'Trao đổi electron và hút tĩnh điện tạo mạng tinh thể.',
+          exp: 'Kim loại có xu hướng nhường electron, phi kim có xu hướng nhận electron để đạt cấu hình bền vững.'
+        };
+      } else if (metals.length === selectedEls.length) {
+        return {
+          success: true, bounce: false, color: 0xe2e8f0,
+          eq: `${syms.join(' + ')} → Hợp kim (${syms.join('-')})`,
+          name: `Hợp kim ${selectedEls.map(e => e.name).join(' – ')}`,
+          type: 'Hợp kim (Trộn lẫn ánh kim)',
+          obs: 'Các nguyên tử kim loại hòa trộn ánh kim đồng đều.',
+          exp: 'Kim loại không phản ứng tạo phân tử rời rạc mà liên kết bằng biển electron tự do.'
+        };
+      } else {
+        return {
+          success: true, bounce: false, color: 0x34d399,
+          eq: `${syms.join(' + ')} → Phân tử cộng hóa trị`,
+          name: `Phân tử ${selectedEls.map(e => e.name).join(' – ')}`,
+          type: 'Liên kết cộng hóa trị (Dự đoán)',
+          obs: 'Các nguyên tử phi kim tiến lại gần và dùng chung electron.',
+          exp: 'Giữa các phi kim, sự dùng chung cặp electron tạo liên kết cộng hóa trị ổn định.'
+        };
+      }
+    }
+
+    // =========================================================================
+    // 3. THREE.JS 3D SCENE SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 6.5, 22);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.06;
+    controls.enablePan = false; controls.minDistance = 4.5; controls.maxDistance = 68;
+    controls.rotateSpeed = 0.85; controls.zoomSpeed = 0.9;
+
+    scene.add(new THREE.AmbientLight(0x94a3b8, 0.6));
+    const keyLight = new THREE.PointLight(0xffffff, 2.2, 120); keyLight.position.set(16, 18, 18); scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.8, 120); rimLight.position.set(-18, -10, -14); scene.add(rimLight);
+
+    // Background Starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(380 * 3);
+    for (let i = 0; i < 380; i++) {
+      const r = 45 + Math.random() * 110;
+      const t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+      starPos[i*3] = r * Math.sin(p) * Math.cos(t);
+      starPos[i*3+1] = r * Math.sin(p) * Math.sin(t);
+      starPos[i*3+2] = r * Math.cos(p);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starfield = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.35, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending }));
+    scene.add(starfield);
+
+    // Glow textures (Canvas)
+    function createGlowTex(c1, c2) {
+      const s = 128, cv = document.createElement('canvas'); cv.width = s; cv.height = s;
+      const ctx = cv.getContext('2d'), g = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+      g.addColorStop(0, c1); g.addColorStop(0.28, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+      return new THREE.CanvasTexture(cv);
+    }
+    const eGlowTex = createGlowTex('rgba(255,255,255,1)', 'rgba(34,211,238,0.65)');
+    const pAuraTex = createGlowTex('rgba(244,63,94,0.65)', 'rgba(244,63,94,0.12)');
+    const flashTex = createGlowTex('rgba(255,255,255,1)', 'rgba(56,189,248,0.85)');
+
+    // Shared Materials & Geometries
+    const protonMat = new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.55, metalness: 0.25, roughness: 0.18, clearcoat: 1.0 });
+    const neutronMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.25, metalness: 0.55, roughness: 0.45 });
+    const electronMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    const nucleonGeo = new THREE.SphereGeometry(0.46, 18, 18);
+    const electronGeo = new THREE.SphereGeometry(0.22, 14, 14);
+    const molAtomGeo = new THREE.SphereGeometry(1.15, 28, 28);
+
+    // Groups
+    const atomGroup = new THREE.Group(); scene.add(atomGroup);
+    const nucleusGroup = new THREE.Group(); atomGroup.add(nucleusGroup);
+    const orbitsGroup = new THREE.Group(); atomGroup.add(orbitsGroup);
+    const labGroup = new THREE.Group(); labGroup.visible = false; scene.add(labGroup);
+
+    // State
+    let appMode = 'atom'; // 'atom' | 'lab'
+    let currentElement = ELEMENTS[5]; // Carbon
+    let isPlaying = true;
+    let speedMultiplier = 1.0;
+    let showOrbits = true;
+    let explodeFactor = 0; // 0..1
+    let focusParticle = null; // null | 'p' | 'n' | 'e'
+    let autoScanTimer = null;
+    let nucleonItems = [];
+    let orbitingElectrons = [];
+    let orbitRings = [];
+
+    // Lab state
+    let labSlots = [ELEMENTS[0], ELEMENTS[7], null]; // default H + O
+    let activeSlotPick = null;
+    let labAnimState = null; // animation controller for reaction
+
+    function clearGroup(g) {
+      while (g.children.length > 0) {
+        const o = g.children[0]; g.remove(o);
+        if (o.geometry && o.geometry !== nucleonGeo && o.geometry !== electronGeo && o.geometry !== molAtomGeo) o.geometry.dispose();
+        if (o.material && !Array.isArray(o.material) && o.material !== protonMat && o.material !== neutronMat && o.material !== electronMat) o.material.dispose();
+      }
+    }
+
+    // Build 3D Atom with Explode View support
+    function buildAtom(el) {
+      clearGroup(nucleusGroup); clearGroup(orbitsGroup);
+      nucleonItems = []; orbitingElectrons = []; orbitRings = [];
+
+      const totalReal = el.z + el.neutrons;
+      const maxVisual = 64;
+      let visualP = el.z, visualN = el.neutrons;
+      if (totalReal > maxVisual) {
+        const ratio = maxVisual / totalReal;
+        visualP = Math.max(1, Math.round(el.z * ratio));
+        visualN = Math.max(1, maxVisual - visualP);
+      }
+      const totalVisual = visualP + visualN;
+      const list = [];
+      for (let i = 0; i < visualP; i++) list.push(true);
+      for (let i = 0; i < visualN; i++) list.push(false);
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor((Math.sin(i * 12.9898 + el.z * 78.233) * 0.5 + 0.5) * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < totalVisual; i++) {
+        const isP = list[i];
+        const mesh = new THREE.Mesh(nucleonGeo, isP ? protonMat : neutronMat);
+        let basePos = new THREE.Vector3(0, 0, 0);
+        if (totalVisual > 1) {
+          const t = (i + 0.5) / totalVisual;
+          const r = 0.58 * Math.cbrt(totalVisual * t * 0.95);
+          const y = 1 - (i / (totalVisual - 1)) * 2;
+          const rY = Math.sqrt(Math.max(0, 1 - y * y));
+          const th = golden * i;
+          basePos.set(Math.cos(th) * rY * r, y * r, Math.sin(th) * rY * r);
+        }
+        // Explode separates Protons to left-top (-X), Neutrons to right-top (+X)
+        const clusterCenter = new THREE.Vector3(isP ? -3.4 : 3.4, 0, 0);
+        const explodePos = clusterCenter.clone().add(basePos.clone().multiplyScalar(1.35));
+        mesh.position.copy(basePos);
+        nucleusGroup.add(mesh);
+        nucleonItems.push({ mesh, isP, basePos, explodePos });
+      }
+
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: pAuraTex, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const aSize = 3.2 + Math.cbrt(totalVisual) * 1.1;
+      aura.scale.set(aSize, aSize, 1);
+      nucleusGroup.add(aura);
+
+      const shells = getElectronShells(el.z);
+      const baseRadius = 2.6 + Math.cbrt(totalVisual) * 0.42;
+      const shellStep = 1.65;
+
+      shells.forEach((eCount, sIdx) => {
+        if (eCount <= 0) return;
+        const radius = baseRadius + sIdx * shellStep;
+        const shellGroup = new THREE.Group();
+        shellGroup.rotation.x = (sIdx * 0.55) + 0.35;
+        shellGroup.rotation.y = (sIdx * 0.85);
+        shellGroup.rotation.z = (sIdx % 2 === 0 ? 1 : -1) * 0.25;
+        orbitsGroup.add(shellGroup);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(radius, 0.025, 10, 96),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.visible = showOrbits;
+        shellGroup.add(ring);
+        orbitRings.push(ring);
+
+        const angularSpeed = (1.65 / (1 + sIdx * 0.42)) * (sIdx % 2 === 0 ? 1 : -1);
+        for (let eIdx = 0; eIdx < eCount; eIdx++) {
+          const angle = (eIdx / eCount) * Math.PI * 2;
+          const ePivot = new THREE.Group();
+          ePivot.add(new THREE.Mesh(electronGeo, electronMat));
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: eGlowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+          glow.scale.set(1.15, 1.15, 1);
+          ePivot.add(glow);
+          shellGroup.add(ePivot);
+          orbitingElectrons.push({ pivot: ePivot, baseRadius: radius, angle, speed: angularSpeed, shellIdx: sIdx });
+        }
+      });
+
+      const maxR = baseRadius + (shells.length - 1) * shellStep;
+      const dist = Math.max(12, maxR * 2.55);
+      camera.position.set(0, dist * 0.34, dist);
+      controls.target.set(0, 0, 0);
+      controls.update();
+
+      updateHUD(el, shells);
+      applyParticleFocus();
+    }
+
+    function applyParticleFocus() {
+      protonMat.emissiveIntensity = (focusParticle === 'p') ? 1.45 : (focusParticle ? 0.12 : 0.55);
+      neutronMat.emissiveIntensity = (focusParticle === 'n') ? 1.1 : (focusParticle ? 0.05 : 0.25);
+      electronMat.color.setHex((focusParticle === 'e') ? 0xffffff : (focusParticle ? 0x1e3a8a : 0x7dd3fc));
+      document.querySelectorAll('.highlight-chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.focus === focusParticle);
+      });
+    }
+
+    function updateHUD(el, shells) {
+      const cat = CATEGORIES[el.cat];
+      const box = document.getElementById('hud-symbol-box');
+      box.style.backgroundColor = cat.bg; box.style.borderColor = cat.border;
+      document.getElementById('hud-z-top').textContent = el.z;
+      document.getElementById('hud-symbol').textContent = el.symbol;
+      document.getElementById('hud-mass-top').textContent = el.mass;
+      document.getElementById('hud-name-vi').textContent = el.name;
+      document.getElementById('hud-category').textContent = cat.label;
+      document.getElementById('hud-category').style.color = cat.text;
+      document.getElementById('hud-state-badge').textContent = el.state;
+      document.getElementById('hud-shells-line').textContent = `Lớp e⁻: ${shells.join(', ')}`;
+      document.getElementById('stat-p').textContent = el.z;
+      document.getElementById('stat-n').textContent = el.neutrons;
+      document.getElementById('stat-e').textContent = el.z;
+      document.querySelectorAll('.el-cell').forEach(c => c.classList.toggle('active', Number(c.dataset.z) === el.z));
+    }
+
+    // =========================================================================
+    // 4. REACTION LAB 3D VISUALIZATION
+    // =========================================================================
+    function renderLabSlotsUI() {
+      for (let i = 0; i < 3; i++) {
+        const el = labSlots[i];
+        document.getElementById(`slot-${i}-sym`).textContent = el ? el.symbol : '+';
+        document.getElementById(`slot-${i}-name`).textContent = el ? el.name : (i === 2 ? 'Tùy chọn' : `Chọn chất ${i+1}`);
+      }
+    }
+
+    function buildLabIdleScene() {
+      clearGroup(labGroup);
+      const active = labSlots.filter(Boolean);
+      const count = active.length;
+      if (count === 0) return;
+      const spread = 4.2;
+      active.forEach((el, idx) => {
+        const angle = (idx / count) * Math.PI * 2;
+        const pos = count === 1 ? new THREE.Vector3(0,0,0) : new THREE.Vector3(Math.cos(angle)*spread, Math.sin(angle)*1.0, Math.sin(angle)*1.5);
+        const m = new THREE.Mesh(
+          molAtomGeo,
+          new THREE.MeshPhysicalMaterial({ color: CATEGORIES[el.cat].hex, emissive: CATEGORIES[el.cat].hex, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.3, clearcoat: 0.9 })
+        );
+        m.position.copy(pos);
+        labGroup.add(m);
+      });
+      camera.position.set(0, 2.5, 13.5);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+
+    function triggerLabReaction() {
+      const selected = labSlots.filter(Boolean);
+      if (selected.length < 2) {
+        document.getElementById('reaction-result-card').classList.remove('hidden');
+        document.getElementById('rx-type-badge').textContent = 'Lưu ý';
+        document.getElementById('rx-product-name').textContent = 'Chọn ít nhất 2 nguyên tố';
+        document.getElementById('rx-equation').textContent = 'Chất 1 + Chất 2 → ?';
+        document.getElementById('rx-observation').textContent = 'Chạm vào ô "+" bên dưới để chọn các nguyên tố từ bảng 118.';
+        document.getElementById('rx-explanation').textContent = '';
+        return;
+      }
+
+      const result = evaluateReaction(selected);
+      clearGroup(labGroup);
+
+      // Show result card
+      document.getElementById('reaction-result-card').classList.remove('hidden');
+      document.getElementById('rx-type-badge').textContent = result.type;
+      document.getElementById('rx-product-name').textContent = result.name;
+      document.getElementById('rx-equation').textContent = result.eq;
+      document.getElementById('rx-observation').textContent = 'Hiện tượng: ' + result.obs;
+      document.getElementById('rx-explanation').textContent = result.exp;
+
+      // Setup colliding atom meshes
+      const meshes = selected.map((el, idx) => {
+        const m = new THREE.Mesh(
+          molAtomGeo,
+          new THREE.MeshPhysicalMaterial({ color: CATEGORIES[el.cat].hex, emissive: CATEGORIES[el.cat].hex, emissiveIntensity: 0.45, roughness: 0.2, metalness: 0.35, clearcoat: 1.0 })
+        );
+        const startX = (idx - (selected.length - 1) / 2) * 5.2;
+        m.position.set(startX, 0, 0);
+        labGroup.add(m);
+        return { mesh: m, startX, idx };
+      });
+
+      const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: result.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      flash.scale.set(0.1, 0.1, 1);
+      labGroup.add(flash);
+
+      const bonds = [];
+      if (result.success) {
+        for (let i = 0; i < meshes.length - 1; i++) {
+          const bond = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 2.2, 12),
+            new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0 })
+          );
+          bond.rotation.z = Math.PI / 2;
+          labGroup.add(bond);
+          bonds.push(bond);
+        }
+      }
+
+      labAnimState = { t: 0, meshes, flash, bonds, result };
+    }
+
+    // =========================================================================
+    // 5. PERIODIC TABLE & UI EVENTS
+    // =========================================================================
+    const ptGrid = document.getElementById('pt-grid');
+    const ptSearchResults = document.getElementById('pt-search-results');
+    const ptModal = document.getElementById('pt-modal');
+    const ptSearch = document.getElementById('pt-search');
+
+    function renderPeriodicTable() {
+      let html = `<div class="rounded-lg border border-pink-500/40 bg-pink-500/10 flex items-center justify-center text-[9px] font-bold text-pink-200 h-[56px]" style="grid-row:6; grid-column:3;">57-71</div>`;
+      html += `<div class="rounded-lg border border-fuchsia-500/40 bg-fuchsia-500/10 flex items-center justify-center text-[9px] font-bold text-fuchsia-200 h-[56px]" style="grid-row:7; grid-column:3;">89-103</div>`;
+      html += `<div class="h-3" style="grid-row:8; grid-column:1 / span 18;"></div>`;
+      ELEMENTS.forEach(el => {
+        const cat = CATEGORIES[el.cat];
+        html += `<button type="button" data-z="${el.z}" class="el-cell ${el.z === currentElement.z ? 'active' : ''} rounded-lg p-1 flex flex-col items-center justify-center border text-center cursor-pointer h-[56px]" style="grid-row:${el.row}; grid-column:${el.col}; background:${cat.bg}; border-color:${cat.border};"><span class="text-[9px] leading-none font-semibold text-slate-200/90">${el.z}</span><span class="text-sm font-extrabold leading-tight text-white">${el.symbol}</span><span class="text-[8px] leading-none truncate max-w-full text-slate-200/80 px-0.5">${el.name}</span></button>`;
+      });
+      ptGrid.innerHTML = html;
+      ptGrid.querySelectorAll('.el-cell').forEach(btn => btn.addEventListener('click', () => handlePickElement(Number(btn.dataset.z))));
+    }
+
+    function handlePickElement(z) {
+      const found = ELEMENTS.find(e => e.z === z);
+      if (!found) return;
+      if (activeSlotPick !== null) {
+        labSlots[activeSlotPick] = found;
+        activeSlotPick = null;
+        renderLabSlotsUI();
+        buildLabIdleScene();
+      } else {
+        currentElement = found;
+        switchMode('atom');
+        buildAtom(found);
+      }
+      ptModal.classList.add('hidden'); ptModal.classList.remove('flex');
+    }
+
+    function switchMode(mode) {
+      appMode = mode;
+      const isAtom = mode === 'atom';
+      atomGroup.visible = isAtom;
+      labGroup.visible = !isAtom;
+      document.getElementById('panel-atom').classList.toggle('hidden', !isAtom);
+      document.getElementById('panel-lab').classList.toggle('hidden', isAtom);
+      document.getElementById('hud-atom-info').classList.toggle('hidden', !isAtom);
+      document.getElementById('hud-lab-info').classList.toggle('hidden', isAtom);
+      document.getElementById('reaction-result-card').classList.toggle('hidden', isAtom || !labAnimState);
+
+      document.getElementById('tab-atom').className = isAtom
+        ? 'flex-1 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-100 text-xs sm:text-sm font-bold transition active:scale-95'
+        : 'flex-1 py-1.5 rounded-xl bg-transparent border border-transparent text-slate-300 text-xs sm:text-sm font-bold transition active:scale-95';
+      document.getElementById('tab-lab').className = !isAtom
+        ? 'flex-1 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/50 text-amber-100 text-xs sm:text-sm font-bold transition active:scale-95'
+        : 'flex-1 py-1.5 rounded-xl bg-transparent border border-transparent text-slate-300 text-xs sm:text-sm font-bold transition active:scale-95';
+
+      if (!isAtom) { renderLabSlotsUI(); if (!labAnimState) buildLabIdleScene(); }
+      else { buildAtom(currentElement); }
+    }
+
+    document.getElementById('tab-atom').addEventListener('click', () => switchMode('atom'));
+    document.getElementById('tab-lab').addEventListener('click', () => switchMode('lab'));
+    document.getElementById('btn-open-table').addEventListener('click', () => {
+      activeSlotPick = null;
+      document.getElementById('pt-modal-subtitle').textContent = 'Chạm vào nguyên tố để xem mô hình 3D';
+      ptModal.classList.remove('hidden'); ptModal.classList.add('flex');
+    });
+    document.getElementById('btn-close-table').addEventListener('click', () => { ptModal.classList.add('hidden'); ptModal.classList.remove('flex'); });
+    document.getElementById('btn-close-rx-card').addEventListener('click', () => document.getElementById('reaction-result-card').classList.add('hidden'));
+
+    document.querySelectorAll('.rx-slot').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeSlotPick = Number(btn.dataset.slot);
+        document.getElementById('pt-modal-subtitle').textContent = `Đang chọn chất thứ ${activeSlotPick + 1} cho Phòng Phản Ứng`;
+        ptModal.classList.remove('hidden'); ptModal.classList.add('flex');
+      });
+    });
+
+    document.getElementById('btn-react').addEventListener('click', triggerLabReaction);
+    document.getElementById('btn-clear-lab').addEventListener('click', () => {
+      labSlots = [null, null, null]; labAnimState = null;
+      document.getElementById('reaction-result-card').classList.add('hidden');
+      renderLabSlotsUI(); clearGroup(labGroup);
+    });
+
+    // Search
+    ptSearch.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) { ptGrid.classList.remove('hidden'); ptSearchResults.classList.add('hidden'); return; }
+      const matches = ELEMENTS.filter(el => el.name.toLowerCase().includes(q) || el.symbol.toLowerCase().includes(q) || String(el.z) === q);
+      ptGrid.classList.add('hidden'); ptSearchResults.classList.remove('hidden');
+      ptSearchResults.innerHTML = matches.length
+        ? matches.map(el => {
+            const cat = CATEGORIES[el.cat];
+            return `<button type="button" data-z="${el.z}" class="el-cell rounded-xl p-2 flex flex-col items-center justify-center border text-center cursor-pointer" style="background:${cat.bg}; border-color:${cat.border};"><span class="text-[10px] font-bold text-slate-200">${el.z}</span><span class="text-lg font-extrabold text-white">${el.symbol}</span><span class="text-[10px] text-slate-200 truncate w-full">${el.name}</span></button>`;
+          }).join('')
+        : `<p class="col-span-full text-center text-slate-400 text-sm py-8">Không tìm thấy nguyên tố.</p>`;
+      ptSearchResults.querySelectorAll('.el-cell').forEach(b => b.addEventListener('click', () => handlePickElement(Number(b.dataset.z))));
+    });
+
+    // Atom Controls
+    const explodeSlider = document.getElementById('explode-slider');
+    const explodeVal = document.getElementById('explode-val');
+    explodeSlider.addEventListener('input', (e) => {
+      explodeFactor = Number(e.target.value) / 100;
+      explodeVal.textContent = `${e.target.value}%`;
+    });
+    document.getElementById('btn-toggle-explode').addEventListener('click', () => {
+      const target = explodeFactor > 0.5 ? 0 : 100;
+      explodeSlider.value = target; explodeFactor = target / 100; explodeVal.textContent = `${target}%`;
+    });
+    document.querySelectorAll('.highlight-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (autoScanTimer) { clearInterval(autoScanTimer); autoScanTimer = null; }
+        focusParticle = (focusParticle === btn.dataset.focus) ? null : btn.dataset.focus;
+        applyParticleFocus();
+      });
+    });
+    document.getElementById('btn-auto-scan').addEventListener('click', () => {
+      if (autoScanTimer) { clearInterval(autoScanTimer); autoScanTimer = null; focusParticle = null; applyParticleFocus(); return; }
+      const order = ['p', 'n', 'e']; let idx = 0;
+      focusParticle = order[0]; applyParticleFocus();
+      autoScanTimer = setInterval(() => { idx = (idx + 1) % 3; focusParticle = order[idx]; applyParticleFocus(); }, 1800);
+    });
+    document.getElementById('btn-play-pause').addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      document.getElementById('txt-play-pause').textContent = isPlaying ? 'Dừng' : 'Chạy';
+    });
+    document.getElementById('speed-slider').addEventListener('input', (e) => speedMultiplier = parseFloat(e.target.value));
+    document.getElementById('btn-orbits').addEventListener('click', () => { showOrbits = !showOrbits; orbitRings.forEach(r => r.visible = showOrbits); });
+
+    setTimeout(() => { const h = document.getElementById('touch-hint'); if (h) h.style.opacity = '0'; }, 4500);
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 6. MAIN 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (appMode === 'atom') {
+        // Lerp nucleon positions for Explode View
+        for (let i = 0; i < nucleonItems.length; i++) {
+          const item = nucleonItems[i];
+          item.mesh.position.lerpVectors(item.basePos, item.explodePos, explodeFactor);
+        }
+        // Animate electrons & expand radius during Explode View
+        for (let i = 0; i < orbitingElectrons.length; i++) {
+          const e = orbitingElectrons[i];
+          if (isPlaying) e.angle += e.speed * speedMultiplier * dt;
+          const r = e.baseRadius * (1 + explodeFactor * 0.55);
+          e.pivot.position.set(Math.cos(e.angle) * r, 0, Math.sin(e.angle) * r);
+        }
+        orbitRings.forEach(ring => {
+          const s = 1 + explodeFactor * 0.55;
+          ring.scale.set(s, s, s);
+        });
+        if (isPlaying) {
+          nucleusGroup.rotation.y += (explodeFactor > 0.2 ? 0.05 : 0.26) * speedMultiplier * dt;
+          const pulse = 1 + Math.sin(elapsed * 4.5) * 0.015;
+          nucleusGroup.scale.set(pulse, pulse, pulse);
+        }
+      } else if (labAnimState) {
+        labAnimState.t += dt;
+        const t = labAnimState.t;
+        const { meshes, flash, bonds, result } = labAnimState;
+
+        if (t < 0.75) {
+          // Collide inward
+          const p = t / 0.75;
+          meshes.forEach(m => m.mesh.position.x = THREE.MathUtils.lerp(m.startX, (m.idx - (meshes.length-1)/2) * 0.8, p * p));
+        } else if (t < 1.35) {
+          // Flash explosion
+          const p = (t - 0.75) / 0.6;
+          flash.material.opacity = Math.sin(p * Math.PI);
+          const sc = 1 + p * 9;
+          flash.scale.set(sc, sc, 1);
+          if (result.bounce) {
+            meshes.forEach(m => m.mesh.position.x = THREE.MathUtils.lerp(0, m.startX * 1.15, p));
+          } else {
+            meshes.forEach(m => m.mesh.position.x = (m.idx - (meshes.length-1)/2) * 2.25);
+            bonds.forEach((b, bi) => {
+              b.material.opacity = p;
+              b.position.x = ((meshes[bi].mesh.position.x + meshes[bi+1].mesh.position.x) / 2);
+            });
+          }
+        } else {
+          flash.material.opacity = 0;
+          labGroup.rotation.y += 0.45 * dt;
+        }
+      }
+
+      starfield.rotation.y += 0.008 * dt;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      renderPeriodicTable();
+      buildAtom(currentElement);
+      animate();
+    };
+  </script>
+</body>
+</html>
